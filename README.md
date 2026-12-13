@@ -10,6 +10,10 @@ Get the plugin, documentation and updates on the official product page:
 
 Want more? See **[Afojet New Post Alerts Pro](https://www.afojet.com/product/afojet-new-post-alerts-pro)**.
 
+## Install from WordPress.org
+
+Also available free in the official WordPress.org plugin directory: **[Afojet New Post Alerts on WordPress.org](https://wordpress.org/plugins/afojet-new-post-alerts/)**. In your dashboard, go to Plugins → Add New and search for "Afojet New Post Alerts".
+
 ## More plugins
 
 Browse all free and premium plugins by Afojet Infotech:
