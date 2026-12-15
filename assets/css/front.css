@@ -97,3 +97,6 @@
 	.afpp-fab span { display: none; }
 	.afpp-fab { padding: 14px; }
 }
+
+/* Rows for a channel the reader did not pick. */
+.afpp-form [hidden] { display: none !important; }

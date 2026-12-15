@@ -17,8 +17,21 @@ class AFPP_Subscribers {
 
 	public static function by_phone( $phone ) {
 		global $wpdb;
+		if ( '' === (string) $phone ) {
+			return null;
+		}
 		$t = AFPP_DB::subscribers();
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE phone = %s", $t, $phone ) ); // phpcs:ignore WordPress.DB
+	}
+
+	public static function by_email( $email ) {
+		global $wpdb;
+		$email = strtolower( trim( (string) $email ) );
+		if ( '' === $email ) {
+			return null;
+		}
+		$t = AFPP_DB::subscribers();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE email = %s", $t, $email ) ); // phpcs:ignore WordPress.DB
 	}
 
 	public static function by_token( $token ) {
@@ -27,17 +40,57 @@ class AFPP_Subscribers {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE token = %s", $t, $token ) ); // phpcs:ignore WordPress.DB
 	}
 
+	/** The row that has this number or this email (number first). */
+	public static function find( $phone, $email = '' ) {
+		$row = self::by_phone( $phone );
+		return $row ? $row : self::by_email( $email );
+	}
+
+	/** Does the subscriber get messages on this channel (whatsapp / email)? */
+	public static function has_channel( $row, $channel ) {
+		$mine = isset( $row->channel ) && $row->channel ? $row->channel : 'whatsapp';
+		return 'both' === $mine || $mine === $channel;
+	}
+
+	/** whatsapp + email = both. */
+	public static function merge_channels( $a, $b ) {
+		$set = array();
+		foreach ( array( $a, $b ) as $c ) {
+			if ( 'both' === $c ) {
+				return 'both';
+			}
+			if ( $c ) {
+				$set[ $c ] = true;
+			}
+		}
+		return count( $set ) > 1 ? 'both' : ( $set ? (string) key( $set ) : 'whatsapp' );
+	}
+
 	/**
-	 * Add a number, or bring back one that had unsubscribed.
+	 * Add a number, or bring back one that had unsubscribed. Kept for add-ons written for 1.0.
 	 *
 	 * @return int Subscriber id.
 	 */
 	public static function upsert( $phone, array $data ) {
+		return self::upsert_contact( array( 'phone' => $phone ), $data );
+	}
+
+	/**
+	 * Add or update a subscriber found by number or email.
+	 *
+	 * @param array $contact phone, email, channel (whatsapp | email | both).
+	 * @param array $data    name, status, source, ip.
+	 * @return int Subscriber id.
+	 */
+	public static function upsert_contact( array $contact, array $data ) {
 		global $wpdb;
-		$t    = AFPP_DB::subscribers();
-		$now  = current_time( 'mysql', true );
-		$row  = self::by_phone( $phone );
-		$data = wp_parse_args(
+		$t     = AFPP_DB::subscribers();
+		$now   = current_time( 'mysql', true );
+		$phone = isset( $contact['phone'] ) ? (string) $contact['phone'] : '';
+		$email = isset( $contact['email'] ) ? strtolower( trim( (string) $contact['email'] ) ) : '';
+		$chan  = ! empty( $contact['channel'] ) ? $contact['channel'] : ( $phone && $email ? 'both' : ( $email ? 'email' : 'whatsapp' ) );
+		$row   = self::find( $phone, $email );
+		$data  = wp_parse_args(
 			$data,
 			array(
 				'name'   => '',
@@ -50,11 +103,19 @@ class AFPP_Subscribers {
 		if ( $row ) {
 			$update = array(
 				'status'     => $data['status'],
+				'channel'    => $chan,
 				'updated_at' => $now,
 				'consent_at' => $now,
 			);
 			if ( '' !== $data['name'] ) {
 				$update['name'] = $data['name'];
+			}
+			// Fill in the other contact detail unless another subscriber already has it.
+			if ( $phone && $phone !== $row->phone && ! self::by_phone( $phone ) ) {
+				$update['phone'] = $phone;
+			}
+			if ( $email && $email !== $row->email && ! self::by_email( $email ) ) {
+				$update['email'] = $email;
 			}
 			$wpdb->update( $t, $update, array( 'id' => $row->id ) ); // phpcs:ignore WordPress.DB
 			return (int) $row->id;
@@ -63,10 +124,12 @@ class AFPP_Subscribers {
 		$wpdb->insert( // phpcs:ignore WordPress.DB
 			$t,
 			array(
-				'phone'      => $phone,
+				'phone'      => '' !== $phone ? $phone : null,
+				'email'      => '' !== $email ? $email : null,
+				'channel'    => $chan,
 				'name'       => $data['name'],
 				'status'     => $data['status'],
-				'token'      => md5( wp_generate_password( 32, true, true ) . $phone ),
+				'token'      => md5( wp_generate_password( 32, true, true ) . $phone . $email ),
 				'source'     => substr( $data['source'], 0, 255 ),
 				'ip'         => $data['ip'],
 				'consent_at' => $now,
@@ -95,6 +158,11 @@ class AFPP_Subscribers {
 		$wpdb->delete( AFPP_DB::subscribers(), array( 'id' => (int) $id ) ); // phpcs:ignore WordPress.DB
 		$wpdb->delete( AFPP_DB::queue(), array( 'subscriber_id' => (int) $id ) ); // phpcs:ignore WordPress.DB
 		do_action( 'afpp_subscriber_deleted', (int) $id );
+	}
+
+	public static function count_with_email() {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE email IS NOT NULL AND email <> ''", AFPP_DB::subscribers() ) ); // phpcs:ignore WordPress.DB
 	}
 
 	public static function count( $status = 'active' ) {
@@ -129,7 +197,8 @@ class AFPP_Subscribers {
 		}
 		if ( $args['search'] ) {
 			$like    = '%' . $wpdb->esc_like( $args['search'] ) . '%';
-			$where[] = '(phone LIKE %s OR name LIKE %s)';
+			$where[] = '(phone LIKE %s OR email LIKE %s OR name LIKE %s)';
+			$vals[]  = $like;
 			$vals[]  = $like;
 			$vals[]  = $like;
 		}

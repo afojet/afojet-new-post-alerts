@@ -13,10 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class AFPP_Guide {
 
 	public static function render() {
-		$api_ok  = AFPP_Settings::get( 'afpp_phone_number_id' ) && AFPP_Settings::get( 'afpp_access_token' );
+		$api_ok  = AFPP_Providers::current()->is_configured();
 		$tpl_ok  = (bool) get_option( 'afpp_test_ok' );
-		$hook_ok = (bool) get_option( 'afpp_webhook_last_seen' );
+		$hook_ok = (bool) get_option( 'afpp_webhook_last_seen' ) || (bool) get_option( 'afpp_afojet_last_seen' );
 		$sections = array(
+			'afojet'   => array( __( 'Quick start with the Afojet WhatsApp API', 'afojet-new-post-alerts' ), 'afojet' === AFPP_Providers::current()->id() && $api_ok ),
 			'api'      => array( __( 'Create the WhatsApp Cloud API', 'afojet-new-post-alerts' ), $api_ok ),
 			'template' => array( __( 'Create the message template', 'afojet-new-post-alerts' ), $tpl_ok ),
 			'webhook'  => array( __( 'Connect the webhook', 'afojet-new-post-alerts' ), $hook_ok ),
@@ -36,6 +37,7 @@ class AFPP_Guide {
 
 			<div class="afpp-guide__main">
 				<?php
+				self::part_afojet();
 				self::part_api();
 				self::part_template();
 				self::part_webhook();
@@ -55,6 +57,19 @@ class AFPP_Guide {
 	}
 
 	/* ------------------------------------------------------------------ */
+
+	/** The short path: afoWA gives a ready WhatsApp Business API number, so Parts 1 and 3 are simpler. */
+	private static function part_afojet() {
+		$base = AFPP_Provider_Afojet::base_url();
+		AFPP_Admin::card_open( __( 'Quick start · Afojet WhatsApp API', 'afojet-new-post-alerts' ), __( 'Prefer not to build a Meta app? The Afojet WhatsApp API connects your number in a few clicks. Follow these steps, then use Part 2 for the template text. You can skip Parts 1 and 3.', 'afojet-new-post-alerts' ), 'afojet' );
+		echo '<ol class="afpp-steps">';
+		self::step( 1, __( 'Connect your WhatsApp number', 'afojet-new-post-alerts' ), '<p>' . self::link( $base . '/services/whatsapp-api', __( 'Open Afojet WhatsApp API', 'afojet-new-post-alerts' ) ) . ' ' . esc_html__( 'and sign up. Connect your number with the "Connect WhatsApp" button (Embedded Signup by Meta).', 'afojet-new-post-alerts' ) . '</p>' );
+		self::step( 2, __( 'Create the message template', 'afojet-new-post-alerts' ), '<p>' . esc_html__( 'In Account → WhatsApp → Templates, create a Marketing template with the name and text from Part 2 below, and wait until it is approved.', 'afojet-new-post-alerts' ) . '</p>' );
+		self::step( 3, __( 'Create an API key', 'afojet-new-post-alerts' ), '<p>' . esc_html__( 'In Account → WhatsApp → Developer, create an API key (it starts with afo_wa_). In New Post Alerts → WhatsApp API, choose "Afojet WhatsApp API", paste the key and save.', 'afojet-new-post-alerts' ) . '</p>' );
+		self::step( 4, __( 'Add the webhook', 'afojet-new-post-alerts' ), '<p>' . esc_html__( 'In Developer → Webhooks, add this URL with the events message.status and contact.opt_change, then paste the whsec_ signing secret in the settings:', 'afojet-new-post-alerts' ) . '</p><p><code>' . esc_html( AFPP_Webhook::afojet_url() ) . '</code></p>' );
+		echo '</ol>';
+		AFPP_Admin::card_close();
+	}
 
 	private static function part_api() {
 		AFPP_Admin::card_open( __( 'Part 1 · Create the WhatsApp Cloud API', 'afojet-new-post-alerts' ), __( 'The Cloud API is Meta\'s official, free-to-set-up way to send WhatsApp messages from a website. You pay Meta only for the messages you send.', 'afojet-new-post-alerts' ), 'api' );
@@ -167,6 +182,8 @@ class AFPP_Guide {
 		$lang = AFPP_Settings::get( 'afpp_template_lang' );
 		list( $samples, $link ) = self::sample_values();
 		$button = 'button' === AFPP_Settings::get( 'afpp_link_mode' );
+
+		AFPP_Template_Maker::render();
 
 		AFPP_Admin::card_open(
 			__( 'Part 2 · Create the "new post" message template', 'afojet-new-post-alerts' ),

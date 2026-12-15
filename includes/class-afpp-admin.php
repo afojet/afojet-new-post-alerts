@@ -55,6 +55,15 @@ class AFPP_Admin {
 		return array_key_exists( $tab, self::tabs() ) ? $tab : 'overview';
 	}
 
+	public static function channel_label( $channel ) {
+		$labels = array(
+			'whatsapp' => __( 'WhatsApp', 'afojet-new-post-alerts' ),
+			'email'    => __( 'Email', 'afojet-new-post-alerts' ),
+			'both'     => __( 'WhatsApp + email', 'afojet-new-post-alerts' ),
+		);
+		return isset( $labels[ $channel ] ) ? $labels[ $channel ] : $labels['whatsapp'];
+	}
+
 	public static function status_label( $status ) {
 		$labels = array(
 			'active'       => __( 'Active', 'afojet-new-post-alerts' ),
@@ -104,6 +113,7 @@ class AFPP_Admin {
 					'progress'      => __( '%1$s of %2$s handled · %3$s sent · %4$s failed', 'afojet-new-post-alerts' ),
 					'done'          => __( 'Finished.', 'afojet-new-post-alerts' ),
 					'copied'        => __( 'Copied!', 'afojet-new-post-alerts' ),
+					'working'       => __( 'Working…', 'afojet-new-post-alerts' ),
 					'network'       => __( 'Request failed. Please try again.', 'afojet-new-post-alerts' ),
 				),
 			)
@@ -180,12 +190,12 @@ class AFPP_Admin {
 	private function export_csv() {
 		global $wpdb;
 		$t    = AFPP_DB::subscribers();
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT phone, name, status, frequency, created_at, consent_at FROM %i ORDER BY id ASC', $t ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT phone, email, channel, name, status, frequency, created_at, consent_at FROM %i ORDER BY id ASC', $t ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=new-post-alerts-subscribers-' . gmdate( 'Y-m-d' ) . '.csv' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- streaming a download.
-		fputcsv( $out, array( 'phone', 'name', 'status', 'frequency', 'created_at_utc', 'consent_at_utc' ) );
+		fputcsv( $out, array( 'phone', 'email', 'channel', 'name', 'status', 'frequency', 'created_at_utc', 'consent_at_utc' ) );
 		foreach ( $rows as $row ) {
 			// Stop spreadsheet apps from running values that start with = + - @ as formulas.
 			$row = array_map(
@@ -274,9 +284,13 @@ class AFPP_Admin {
 					self::chip( AFPP_Settings::api_configured() ? __( 'API connected', 'afojet-new-post-alerts' ) : __( 'API not set', 'afojet-new-post-alerts' ), AFPP_Settings::api_configured() ? 'ok' : 'bad', self::url( AFPP_Settings::api_configured() ? 'settings' : 'guide' ) );
 					/* translators: %s number */
 					self::chip( sprintf( __( '%s subscribers', 'afojet-new-post-alerts' ), number_format_i18n( AFPP_Subscribers::count() ) ), 'ok', self::url( 'subscribers' ) );
-					$seen = (int) get_option( 'afpp_webhook_last_seen' );
-					self::chip( $seen ? __( 'Webhook working', 'afojet-new-post-alerts' ) : __( 'Webhook not set', 'afojet-new-post-alerts' ), $seen ? 'ok' : 'warn', self::url( 'guide', array() ) . '#webhook' );
+					$hook = AFPP_Providers::current()->webhook_option();
+					if ( $hook ) {
+						$seen = (int) get_option( $hook );
+						self::chip( $seen ? __( 'Webhook working', 'afojet-new-post-alerts' ) : __( 'Webhook not set', 'afojet-new-post-alerts' ), $seen ? 'ok' : 'warn', self::url( 'settings' ) . '#webhook' );
+					}
 					?>
+					<a class="afpp-chip is-help" href="<?php echo esc_url( AFPP_SUPPORT_URL ); ?>" target="_blank" rel="noopener"><span class="dashicons dashicons-sos"></span><?php esc_html_e( 'Support', 'afojet-new-post-alerts' ); ?></a>
 				</div>
 			</header>
 			<nav class="afpp-nav">
@@ -301,6 +315,13 @@ class AFPP_Admin {
 				}
 				?>
 			</main>
+			<footer class="afpp-foot">
+				<span class="dashicons dashicons-sos"></span>
+				<span><?php esc_html_e( 'Need help?', 'afojet-new-post-alerts' ); ?></span>
+				<a href="<?php echo esc_url( self::url( 'guide' ) ); ?>"><?php esc_html_e( 'Setup guide', 'afojet-new-post-alerts' ); ?></a>
+				<a href="<?php echo esc_url( AFPP_SUPPORT_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Contact support', 'afojet-new-post-alerts' ); ?></a>
+				<?php do_action( 'afpp_admin_footer_links' ); ?>
+			</footer>
 		</div>
 		<?php
 	}
@@ -341,9 +362,9 @@ class AFPP_Admin {
 		echo '</div>';
 
 		$steps = array(
-			array( AFPP_Settings::get( 'afpp_phone_number_id' ) && AFPP_Settings::get( 'afpp_access_token' ), __( 'Connect the WhatsApp Cloud API', 'afojet-new-post-alerts' ), self::url( 'guide' ) . '#api' ),
+			array( AFPP_Providers::current()->is_configured(), __( 'Connect WhatsApp (Meta Cloud API or Afojet WhatsApp API)', 'afojet-new-post-alerts' ), self::url( 'settings' ) ),
 			array( (bool) get_option( 'afpp_test_ok' ) || AFPP_Broadcast::recent( 1, 1 )['total'] > 0, __( 'Create and approve the message template, then send a test', 'afojet-new-post-alerts' ), self::url( 'guide' ) . '#template' ),
-			array( (bool) get_option( 'afpp_webhook_last_seen' ), __( 'Connect the webhook so STOP replies unsubscribe people', 'afojet-new-post-alerts' ), self::url( 'guide' ) . '#webhook' ),
+			array( ! AFPP_Providers::current()->webhook_option() || (bool) get_option( AFPP_Providers::current()->webhook_option() ), __( 'Connect the webhook so STOP replies unsubscribe people', 'afojet-new-post-alerts' ), self::url( 'guide' ) . '#webhook' ),
 			array( AFPP_Subscribers::count( 'all' ) > 0, __( 'Get your first subscriber (the form shows under every post)', 'afojet-new-post-alerts' ), self::url( 'form' ) ),
 			array( AFPP_Broadcast::recent( 1, 1 )['total'] > 0, __( 'Open a published post and click "Send on WhatsApp"', 'afojet-new-post-alerts' ), admin_url( 'edit.php' ) ),
 		);
@@ -377,6 +398,8 @@ class AFPP_Admin {
 			array( 'dashicons-calendar-alt', __( 'Daily & weekly digests', 'afojet-new-post-alerts' ), __( 'Readers can choose one summary a day or a week instead of a message per post.', 'afojet-new-post-alerts' ) ),
 			array( 'dashicons-chart-bar', __( 'Click analytics', 'afojet-new-post-alerts' ), __( 'See delivered, read and clicked numbers for every broadcast, plus subscriber growth.', 'afojet-new-post-alerts' ) ),
 			array( 'dashicons-shield', __( 'OTP-verified opt-in', 'afojet-new-post-alerts' ), __( 'New subscribers confirm their number with a WhatsApp code, so your list has only real numbers.', 'afojet-new-post-alerts' ) ),
+			array( 'dashicons-whatsapp', __( 'Wati, Twilio & AiSensy', 'afojet-new-post-alerts' ), __( 'Send through the WhatsApp provider you already pay for, besides Meta and the Afojet WhatsApp API.', 'afojet-new-post-alerts' ) ),
+			array( 'dashicons-email-alt', __( 'Email newsletters too', 'afojet-new-post-alerts' ), __( 'Readers choose WhatsApp, email or both. Send with Mailchimp, Mailjet, SendGrid, Zoho Campaigns, Sendy, Amazon SES, VibeMail or any SMTP.', 'afojet-new-post-alerts' ) ),
 		);
 	}
 
@@ -399,7 +422,8 @@ class AFPP_Admin {
 				'page'   => $paged,
 			)
 		);
-		$columns = apply_filters( 'afpp_subscriber_columns', array() );
+		$columns   = apply_filters( 'afpp_subscriber_columns', array() );
+		$has_email = AFPP_Plugin::is_pro() || AFPP_Subscribers::count_with_email() > 0;
 
 		self::card_open( __( 'Subscribers', 'afojet-new-post-alerts' ) );
 		?>
@@ -415,7 +439,7 @@ class AFPP_Admin {
 			<form method="get" class="afpp-search">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
 				<input type="hidden" name="tab" value="subscribers">
-				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search number or name', 'afojet-new-post-alerts' ); ?>">
+				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search number, email or name', 'afojet-new-post-alerts' ); ?>">
 				<button class="button"><?php esc_html_e( 'Search', 'afojet-new-post-alerts' ); ?></button>
 				<a class="button" href="<?php echo esc_url( wp_nonce_url( self::url( 'subscribers', array( 'afpp_action' => 'export' ) ), 'afpp_action' ) ); ?>"><span class="dashicons dashicons-download"></span> <?php esc_html_e( 'Export CSV', 'afojet-new-post-alerts' ); ?></a>
 			</form>
@@ -428,6 +452,7 @@ class AFPP_Admin {
 					<tr>
 						<td class="check-column"><input type="checkbox" data-afpp-checkall></td>
 						<th><?php esc_html_e( 'WhatsApp number', 'afojet-new-post-alerts' ); ?></th>
+						<?php if ( $has_email ) : ?><th><?php esc_html_e( 'Email', 'afojet-new-post-alerts' ); ?></th><th><?php esc_html_e( 'Gets', 'afojet-new-post-alerts' ); ?></th><?php endif; ?>
 						<th><?php esc_html_e( 'Name', 'afojet-new-post-alerts' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'afojet-new-post-alerts' ); ?></th>
 						<?php foreach ( $columns as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
@@ -437,12 +462,16 @@ class AFPP_Admin {
 				</thead>
 				<tbody>
 				<?php if ( ! $result['rows'] ) : ?>
-					<tr><td colspan="<?php echo esc_attr( 6 + count( $columns ) ); ?>" class="afpp-empty"><?php esc_html_e( 'No subscribers yet. The subscribe form appears under every post (see the Subscribe form tab).', 'afojet-new-post-alerts' ); ?></td></tr>
+					<tr><td colspan="<?php echo esc_attr( 6 + ( $has_email ? 2 : 0 ) + count( $columns ) ); ?>" class="afpp-empty"><?php esc_html_e( 'No subscribers yet. The subscribe form appears under every post (see the Subscribe form tab).', 'afojet-new-post-alerts' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $result['rows'] as $row ) : ?>
 					<tr>
 						<th class="check-column"><input type="checkbox" name="ids[]" value="<?php echo esc_attr( $row->id ); ?>"></th>
-						<td><a href="https://wa.me/<?php echo esc_attr( $row->phone ); ?>" target="_blank" rel="noopener">+<?php echo esc_html( $row->phone ); ?></a></td>
+						<td><?php if ( $row->phone ) : ?><a href="https://wa.me/<?php echo esc_attr( $row->phone ); ?>" target="_blank" rel="noopener">+<?php echo esc_html( $row->phone ); ?></a><?php else : ?>—<?php endif; ?></td>
+						<?php if ( $has_email ) : ?>
+						<td><?php echo $row->email ? '<a href="mailto:' . esc_attr( $row->email ) . '">' . esc_html( $row->email ) . '</a>' : '—'; ?></td>
+						<td><?php echo esc_html( self::channel_label( $row->channel ) ); ?></td>
+						<?php endif; ?>
 						<td><?php echo esc_html( $row->name ? $row->name : '—' ); ?></td>
 						<td><span class="afpp-badge is-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( self::status_label( $row->status ) ); ?></span></td>
 						<?php foreach ( array_keys( $columns ) as $col ) : ?><td><?php echo wp_kses_post( apply_filters( 'afpp_subscriber_column_value', '', $col, $row ) ); ?></td><?php endforeach; ?>
@@ -586,20 +615,49 @@ class AFPP_Admin {
 		echo '<div class="afpp-copy"><code>' . esc_html( $value ) . '</code><button type="button" class="button button-small" data-afpp-copy="' . esc_attr( $value ) . '">' . esc_html__( 'Copy', 'afojet-new-post-alerts' ) . '</button></div>';
 	}
 
+	/** "Last webhook call: 3 min ago." */
+	public static function webhook_seen_note( $option ) {
+		$seen = (int) get_option( $option );
+		/* translators: %s time ago */
+		echo '<p class="afpp-note">' . ( $seen ? esc_html( sprintf( __( 'Last webhook call: %s ago.', 'afojet-new-post-alerts' ), human_time_diff( $seen ) ) ) : esc_html__( 'No webhook call received yet.', 'afojet-new-post-alerts' ) ) . '</p>';
+	}
+
 	private function tab_settings() {
 		AFPP_Settings::ensure_webhook_token();
+		$current = AFPP_Providers::current()->id();
 		?>
-		<form method="post" action="options.php">
+		<form method="post" action="options.php" data-afpp-provider-form>
 			<?php
 			settings_fields( 'afpp_api_group' );
-			self::card_open( __( 'WhatsApp Cloud API', 'afojet-new-post-alerts' ), sprintf( /* translators: %s link */ __( 'Find these in Meta for Developers → your app → WhatsApp → API Setup. New to this? Follow the <a href="%s">Setup guide</a>.', 'afojet-new-post-alerts' ), esc_url( self::url( 'guide' ) ) ) );
-			self::field( 'afpp_phone_number_id', __( 'Phone number ID', 'afojet-new-post-alerts' ), 'text', __( 'A long number like 1234567890123456 – not your phone number.', 'afojet-new-post-alerts' ) );
-			self::field( 'afpp_access_token', __( 'Permanent access token', 'afojet-new-post-alerts' ), 'secret', __( 'Use a System User token so it never expires (Setup guide, step 4).', 'afojet-new-post-alerts' ) );
-			self::field( 'afpp_graph_version', __( 'Graph API version', 'afojet-new-post-alerts' ), 'text', __( 'Leave as is unless Meta tells you otherwise.', 'afojet-new-post-alerts' ) );
+			self::card_open( __( 'WhatsApp provider', 'afojet-new-post-alerts' ), __( 'Choose how your messages are sent. You can switch at any time; your subscribers stay the same.', 'afojet-new-post-alerts' ) );
+			echo '<div class="afpp-providers">';
+			foreach ( AFPP_Providers::all() as $provider ) {
+				$pro_only = $provider->is_pro_only();
+				printf(
+					'<label class="afpp-provider%1$s"><input type="radio" name="afpp_provider" value="%2$s"%3$s%4$s data-afpp-provider-pick><span class="afpp-provider__body"><strong>%5$s%6$s</strong><small>%7$s</small></span></label>',
+					$pro_only ? ' is-locked' : '',
+					esc_attr( $provider->id() ),
+					checked( $current, $provider->id(), false ),
+					disabled( $pro_only, true, false ),
+					esc_html( $provider->label() ),
+					$pro_only ? ' <span class="afpp-pro-badge">PRO</span>' : '',
+					esc_html( $provider->description() )
+				);
+			}
+			echo '</div>';
+			if ( ! AFPP_Plugin::is_pro() ) {
+				echo '<p class="afpp-note">' . wp_kses_post( sprintf( /* translators: %s link */ __( 'Wati, Twilio and AiSensy, plus email newsletters, come with <a href="%s" target="_blank" rel="noopener">New Post Alerts Pro</a>.', 'afojet-new-post-alerts' ), esc_url( AFPP_PRO_URL ) ) ) . '</p>';
+			}
 			self::card_close();
 
-			self::card_open( __( 'New post template', 'afojet-new-post-alerts' ), __( 'The approved template used for every post alert. Its variables must match the order below.', 'afojet-new-post-alerts' ) );
-			self::field( 'afpp_template_name', __( 'Template name', 'afojet-new-post-alerts' ), 'text', __( 'Exactly as in WhatsApp Manager, e.g. new_blog_post', 'afojet-new-post-alerts' ) );
+			foreach ( AFPP_Providers::usable() as $provider ) {
+				echo '<div class="afpp-provider-fields" data-afpp-provider="' . esc_attr( $provider->id() ) . '"' . ( $provider->id() === $current ? '' : ' hidden' ) . '>';
+				$provider->render_fields();
+				echo '</div>';
+			}
+
+		self::card_open( __( 'New post template', 'afojet-new-post-alerts' ), __( 'The approved template used for every post alert. Its variables must match the order below.', 'afojet-new-post-alerts' ) . ( AFPP_Providers::current()->can_create_templates() ? ' <a href="' . esc_url( self::url( 'guide' ) . '#maker' ) . '">' . esc_html__( 'Let New Post Alerts create it for you', 'afojet-new-post-alerts' ) . ' →</a>' : '' ) );
+			self::field( 'afpp_template_name', __( 'Template name', 'afojet-new-post-alerts' ), 'text', __( 'Exactly as in WhatsApp Manager, e.g. new_blog_post', 'afojet-new-post-alerts' ) . ( AFPP_Plugin::is_pro() ? ' ' . __( 'AiSensy: the API campaign name. Twilio: the Content SID (HX…).', 'afojet-new-post-alerts' ) : '' ) );
 			self::field( 'afpp_template_lang', __( 'Template language code', 'afojet-new-post-alerts' ), 'text', __( 'e.g. en_US, en_GB, hi, es', 'afojet-new-post-alerts' ) );
 			self::field(
 				'afpp_link_mode',
@@ -618,18 +676,6 @@ class AFPP_Admin {
 				echo '<li><code>{{' . esc_html( $i + 1 ) . '}}</code> ' . esc_html( $label ) . '</li>';
 			}
 			echo '</ol><p class="description">' . esc_html__( 'Save to refresh this list.', 'afojet-new-post-alerts' ) . '</p></div></div>';
-			self::card_close();
-
-			self::card_open( __( 'Webhook (unsubscribe & delivery)', 'afojet-new-post-alerts' ), __( 'Paste these in your app → WhatsApp → Configuration → Webhook, then subscribe to the "messages" field.', 'afojet-new-post-alerts' ), 'webhook' );
-			echo '<div class="afpp-field"><label>' . esc_html__( 'Callback URL', 'afojet-new-post-alerts' ) . '</label><div>';
-			self::copy_field( AFPP_Webhook::url() );
-			echo '</div></div><div class="afpp-field"><label>' . esc_html__( 'Verify token', 'afojet-new-post-alerts' ) . '</label><div>';
-			self::copy_field( (string) get_option( 'afpp_webhook_token' ) );
-			echo '<p class="description"><a href="' . esc_url( wp_nonce_url( self::url( 'settings', array( 'afpp_action' => 'regen_token' ) ), 'afpp_action' ) ) . '">' . esc_html__( 'Make a new token', 'afojet-new-post-alerts' ) . '</a></p></div></div>';
-			self::field( 'afpp_app_secret', __( 'App secret (required for the webhook)', 'afojet-new-post-alerts' ), 'secret', __( 'App settings → Basic → App secret. Every webhook call must be signed with it; calls are refused until it is saved.', 'afojet-new-post-alerts' ) );
-			$seen = (int) get_option( 'afpp_webhook_last_seen' );
-			/* translators: %s time ago */
-			echo '<p class="afpp-note">' . ( $seen ? esc_html( sprintf( __( 'Last webhook call: %s ago.', 'afojet-new-post-alerts' ), human_time_diff( $seen ) ) ) : esc_html__( 'No webhook call received yet.', 'afojet-new-post-alerts' ) ) . '</p>';
 			self::card_close();
 
 			self::card_open( __( 'Sending', 'afojet-new-post-alerts' ) );

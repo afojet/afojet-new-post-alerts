@@ -36,6 +36,11 @@
 .afpp-chip.is-ok i { background: #3ee07f; }
 .afpp-chip.is-warn i { background: #f6c453; }
 .afpp-chip.is-bad i { background: #ff7a6b; }
+.afpp-chip.is-help { background: rgba(255, 255, 255, .2); }
+.afpp-chip .dashicons { width: 14px; height: 14px; font-size: 14px; }
+.afpp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 4px 0 24px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+.afpp-foot .dashicons { color: var(--ok); }
+.afpp-foot a { font-weight: 600; text-decoration: none; }
 
 .afpp-nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 12px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: #fff; }
 .afpp-nav__item { display: inline-flex; align-items: center; gap: 6px; padding: 14px 12px; border-bottom: 2px solid transparent; color: var(--muted) !important; font-weight: 600; text-decoration: none; }
@@ -87,6 +92,12 @@
 .afpp-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .afpp-copy code { padding: 6px 10px; border-radius: 8px; background: var(--soft); word-break: break-all; }
 .afpp-note { color: var(--muted); }
+.afpp-maker { margin-top: 14px; border-radius: 10px; }
+.afpp-maker td, .afpp-maker th { vertical-align: top; padding: 10px 12px; }
+.afpp-maker td:first-child, .afpp-maker th:first-child { width: 28px; }
+.afpp-maker__actions { margin: 16px 0 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+#afpp-maker .afpp-badge { white-space: nowrap; }
+#afpp-maker.is-busy { opacity: .55; pointer-events: none; }
 .afpp-test { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .afpp-test__result { flex-basis: 100%; margin: 6px 0 0; padding: 10px 12px; border-radius: 10px; background: #eafaf0; color: #0b5d2c; }
 .afpp-test__result.is-error { background: #fdeeee; color: #9b1c1c; }
@@ -157,10 +168,68 @@
 .afpp-metabox__history { margin-bottom: 0; }
 
 @media (max-width: 960px) {
-	.afpp-grid, .afpp-guide { grid-template-columns: 1fr; }
+	.afpp-grid, .afpp-guide { grid-template-columns: minmax(0, 1fr); }
+	.afpp-grid > *, .afpp-guide > *, .afpp-field > * { min-width: 0; }
+	.afpp-admin input[type="text"], .afpp-admin input[type="url"], .afpp-admin input[type="email"], .afpp-admin input[type="password"], .afpp-admin input[type="search"], .afpp-admin input[type="tel"], .afpp-admin textarea, .afpp-admin select { max-width: 100%; }
+	.afpp-admin code, .afpp-admin pre, .afpp-admin .afpp-kv td { overflow-wrap: anywhere; white-space: pre-wrap; }
 	.afpp-guide__toc, .afpp-preview { position: static; }
 	.afpp-field { grid-template-columns: 1fr; gap: 6px; }
 }
 
 /* Second-click confirmation */
 .afpp-metabox .button-primary.is-armed, .afpp-admin .button.is-armed { background: #d63638; border-color: #d63638; color: #fff; }
+
+/* WhatsApp provider picker (1.1.0) */
+.afpp-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.afpp-provider { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; cursor: pointer; }
+.afpp-provider input { flex: 0 0 auto; margin-top: 3px; }
+.afpp-provider__body { display: flex; flex-direction: column; gap: 3px; }
+.afpp-provider__body small { color: var(--muted); line-height: 1.4; }
+.afpp-provider:has(input:checked) { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok); background: #f4fbf7; }
+.afpp-provider.is-locked { cursor: not-allowed; opacity: .65; background: #fafafa; }
+.afpp-pro-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 9px; background: #1d2327; color: #fff; font-size: 10px; font-weight: 600; letter-spacing: .04em; vertical-align: middle; }
+.afpp-provider-fields[hidden] { display: none; }
+
+/* Mobile & tablet (1.1.0) */
+.afpp-table td:first-child { min-width: 150px; }
+.afpp-card__body { overflow-x: auto; }
+@media (max-width: 1100px) {
+	.afpp-table td, .afpp-table th { padding: 8px 8px; }
+}
+@media (max-width: 782px) {
+	.afpp-admin { margin-right: 10px; font-size: 15px; }
+	.afpp-hero { padding: 16px 16px; gap: 12px; }
+	.afpp-hero__title { font-size: 18px; }
+	.afpp-hero__logo { width: 40px; height: 40px; border-radius: 12px; }
+	.afpp-chip { padding: 5px 10px; font-size: 11px; }
+	/* Tabs: one row you swipe sideways */
+	.afpp-nav { flex-wrap: nowrap; overflow-x: auto; padding: 0 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+	.afpp-nav::-webkit-scrollbar { display: none; }
+	.afpp-nav__item { flex: 0 0 auto; padding: 12px 10px; white-space: nowrap; scroll-snap-align: start; }
+	.afpp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.afpp-stat { padding: 12px 14px; }
+	.afpp-stat strong { font-size: 22px; }
+	.afpp-card__head { padding: 14px 16px 0; }
+	.afpp-card__body { padding: 12px 16px 16px; }
+	.afpp-toolbar, .afpp-search { flex-direction: column; align-items: stretch; }
+	.afpp-search input[type="search"], .afpp-search input[type="text"] { width: 100%; }
+	.afpp-pages { margin-left: 0; }
+	/* Tables become one card per row, each value with its column name */
+	.afpp-admin table.afpp-table, .afpp-admin table.afpp-maker { border: 0; background: transparent; box-shadow: none; }
+	.afpp-admin table.afpp-table thead, .afpp-admin table.afpp-maker thead { display: none; }
+	.afpp-admin table.afpp-table tbody, .afpp-admin table.afpp-table tr, .afpp-admin table.afpp-table td,
+	.afpp-admin table.afpp-maker tbody, .afpp-admin table.afpp-maker tr, .afpp-admin table.afpp-maker td { display: block; width: 100%; }
+	.afpp-admin table.afpp-table tr, .afpp-admin table.afpp-maker tr { margin: 0 0 10px; padding: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: #fff !important; }
+	.afpp-admin table.afpp-table td, .afpp-admin table.afpp-maker td { display: flex; justify-content: space-between; gap: 12px; min-width: 0; padding: 6px 14px !important; border: 0; text-align: right; }
+	.afpp-admin table.afpp-table td::before, .afpp-admin table.afpp-maker td::before { content: attr(data-label); flex: 0 0 auto; max-width: 45%; color: var(--muted); font-weight: 600; text-align: left; }
+	.afpp-admin table.afpp-table td:not([data-label])::before, .afpp-admin table.afpp-table td[data-label=""]::before,
+	.afpp-admin table.afpp-maker td:not([data-label])::before, .afpp-admin table.afpp-maker td[data-label=""]::before { display: none; }
+	.afpp-admin table.afpp-table td:first-child, .afpp-admin table.afpp-maker td:nth-child(2) { justify-content: flex-start; text-align: left; font-weight: 600; }
+	.afpp-admin table.afpp-table td:first-child::before { display: none; }
+	.afpp-admin table.afpp-table td.afpp-empty { justify-content: center; }
+	.afpp-admin .afpp-kv th, .afpp-admin .afpp-kv td { display: block; width: auto; }
+	.afpp-maker__actions .button { flex: 1 1 100%; text-align: center; }
+	.afpp-providers { grid-template-columns: 1fr; }
+	.afpp-admin .button, .afpp-admin input, .afpp-admin select { min-height: 40px; }
+	.afpp-admin input[type="checkbox"], .afpp-admin input[type="radio"] { min-height: 0; }
+}

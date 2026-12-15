@@ -2,19 +2,22 @@
 Contributors: afojet
 Tags: whatsapp, subscribe, notifications, newsletter, blog
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Let readers subscribe to your blog on WhatsApp and send each new post to them with one click, through the official WhatsApp Cloud API.
+Let readers subscribe to your blog on WhatsApp and send each new post with one click, through the WhatsApp Cloud API or the Afojet WhatsApp API.
 
 == Description ==
 
 Fewer people open blog emails, but almost everyone reads their WhatsApp messages. **New Post Alerts** adds a "Get new posts on WhatsApp" form to your blog. When you publish, one click sends the post to every subscriber's WhatsApp.
 
-It uses the **official WhatsApp Business Cloud API from Meta**, not unofficial tools that can get your number banned. The plugin is free. You pay Meta only for the messages you send.
+It uses the **official WhatsApp Business Platform**, not unofficial tools that can get your number banned. Choose how you send:
+
+* **Meta WhatsApp Cloud API**: your own Meta app. You pay Meta only for the messages you send.
+* **Afojet WhatsApp API**: a ready WhatsApp Business API account from afojet.com, with no Meta app or tokens to manage. Connect your number, paste one API key, done.
 
 = How it works =
 
@@ -24,6 +27,7 @@ It uses the **official WhatsApp Business Cloud API from Meta**, not unofficial t
 
 = Free features =
 
+* **Two WhatsApp providers:** Meta WhatsApp Cloud API or the Afojet WhatsApp API, switch at any time
 * **Subscribe form** under every post, with the `[afpp_subscribe_form]` shortcode, the "New Post Alerts subscribe form" block, or a floating button on every page
 * **Clear opt-in:** a consent checkbox, honeypot and rate limit keep your list clean and compliant
 * **One-click sending** from the post editor, with a live progress bar
@@ -47,10 +51,13 @@ It uses the **official WhatsApp Business Cloud API from Meta**, not unofficial t
 * **Daily and weekly digests** for readers who want fewer messages
 * **Click analytics:** delivered, read and click rates, plus subscriber growth
 * **OTP-verified opt-in:** readers confirm their number with a WhatsApp code
+* **More WhatsApp providers:** Wati, Twilio WhatsApp and AiSensy
+* **Email newsletters:** readers choose WhatsApp, email or both. Send through Mailchimp Transactional, Mailjet, Twilio SendGrid, Zoho Campaigns, Sendy, Amazon SES, VibeMail or any SMTP server
+* **Email composer:** pick the posts (or the latest five) and one of several email designs, preview and send, or let a newsletter go out by itself
 
 = What you need =
 
-* A Meta Business account and the WhatsApp Cloud API. Setup is free and takes about 30 minutes; the built-in guide walks you through it.
+* Either a Meta Business account with the WhatsApp Cloud API (free to set up, about 30 minutes with the built-in guide), or an Afojet WhatsApp API account.
 * A phone number that is not already used on the WhatsApp app.
 * An approved WhatsApp message template. The plugin gives you the text to copy.
 
@@ -58,7 +65,7 @@ It uses the **official WhatsApp Business Cloud API from Meta**, not unofficial t
 
 1. In your dashboard go to **Plugins → Add New**, search for "New Post Alerts" and click **Install**, then **Activate**.
 2. Open **New Post Alerts → Setup guide** and follow the four parts.
-3. Paste your Phone number ID and access token in **New Post Alerts → WhatsApp API** and click **Send test**.
+3. In **New Post Alerts → WhatsApp API**, choose your provider, paste its details (Phone number ID and token for Meta, or your Afojet API key) and click **Send test**.
 4. The subscribe form now shows under your posts. To send a post, open it and click **Send on WhatsApp**.
 
 == Frequently Asked Questions ==
@@ -70,6 +77,10 @@ The plugin is free. Meta charges a small fee for each marketing message delivere
 = Why do I need a message template? =
 
 WhatsApp only lets a business start a conversation with a template Meta has approved. You create one template once; New Post Alerts fills in the post title and link every time. The setup guide gives you the exact text.
+
+= Can the plugin create the template for me? =
+
+Yes, with the Meta WhatsApp Cloud API or the Afojet WhatsApp API (and Twilio in Pro). Open New Post Alerts → Setup guide, tick the templates and click "Create the ticked templates". The plugin builds them from your settings, sends them for approval and fills in the template name. Meta also needs your WhatsApp Business Account ID on the WhatsApp API tab.
 
 = Can I use my personal WhatsApp number? =
 
@@ -93,18 +104,35 @@ No. The form loads one small CSS file and one small script with no jQuery. Messa
 
 = Where is subscriber data stored? =
 
-In your own WordPress database. The number, post title and link go to Meta only when a message is sent.
+In your own WordPress database. The number, post title and link go to your WhatsApp provider (Meta or Afojet) only when a message is sent.
+
+= What is the Afojet WhatsApp API? =
+
+A WhatsApp Business API service by Afojet Infotech, the makers of this plugin. It gives you an official WhatsApp Business number without building your own Meta app. It is optional: the plugin works fully with Meta's Cloud API.
 
 == External services ==
 
-This plugin connects to the **WhatsApp Business Cloud API** by Meta Platforms, Inc. (`graph.facebook.com`) to send messages. It is needed for the plugin's main feature.
+This plugin sends WhatsApp messages through the provider you choose in **New Post Alerts → WhatsApp API**. Only the chosen provider is contacted.
+
+**1. WhatsApp Business Cloud API** by Meta Platforms, Inc. (`graph.facebook.com`), the default provider.
 
 * **When:** when you click "Send on WhatsApp", click "Send test", or when a queued broadcast is sent in the background.
 * **What is sent:** the subscriber's phone number, the post title, the post link and, if switched on, the featured image URL and the subscriber's unsubscribe link, together with your Phone number ID and access token.
+* **Templates:** only when you click "Create the ticked templates" in the setup guide, the template text, sample values and (for an image header) one sample picture from your Media Library are sent to Meta, with your WhatsApp Business Account ID.
 * **Incoming data:** if you set up the webhook, Meta sends replies and delivery receipts to your site's REST API (`/wp-json/afpp/v1/webhook`). Every call must be signed with your Meta app secret; unsigned calls are refused.
 
 Meta terms of service: https://www.whatsapp.com/legal/business-terms
 Meta privacy policy: https://www.whatsapp.com/legal/privacy-policy
+
+**2. Afojet WhatsApp API** by Afojet Infotech (`www.afojet.com`), only if you choose it as the provider.
+
+* **When:** the same moments as above.
+* **What is sent:** the subscriber's phone number, the template name and language, the post title, the post link and, if switched on, the featured image URL and the subscriber's unsubscribe link, together with your Afojet API key.
+* **Templates:** only when you click "Create the ticked templates" in the setup guide, the template text, sample values and (for an image header) one sample picture are sent to Afojet, which submits them to Meta.
+* **Incoming data:** if you add the webhook in your Afojet account, it sends delivery receipts and STOP/START changes to `/wp-json/afpp/v1/afojet-webhook`. Every call must be signed with your webhook secret; unsigned calls are refused.
+
+Afojet terms: https://www.afojet.com/terms
+Afojet privacy policy: https://www.afojet.com/privacy
 
 No other data leaves your site. The plugin does not track you or your visitors.
 
@@ -119,10 +147,25 @@ No other data leaves your site. The plugin does not track you or your visitors.
 
 == Changelog ==
 
+= 1.1.0 =
+* New: Afojet WhatsApp API as a second provider, with a signed webhook for delivery receipts and STOP/START.
+* New: provider picker in the WhatsApp API settings.
+* New: the plugin screens are mobile friendly (swipeable tabs, tables as cards on phones).
+* New: Support and Setup guide links in the plugin header, footer and on the Plugins page.
+* New: an occasional New Post Alerts Pro panel on the Dashboard (admins only, at most once a month, hidden for 30 days when dismissed; filter afpp_show_pro_panel).
+* New: "Create the templates for me" in the setup guide builds the message template from your settings and submits it for approval (Meta Cloud API and Afojet WhatsApp API), then shows its approval status.
+* New: quick-start section for the Afojet WhatsApp API in the setup guide.
+* New: subscribers can have an email address (used by Pro's email newsletters); email column in the list and CSV export.
+* Improved: the subscribe form can offer WhatsApp, email or both when Pro switches email on.
+* Tested with WordPress 7.2.
+
 = 1.0.0 =
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds the Afojet WhatsApp API as a provider and prepares subscribers for email. Your existing settings and subscribers are kept.
 
 = 1.0.0 =
 First release.

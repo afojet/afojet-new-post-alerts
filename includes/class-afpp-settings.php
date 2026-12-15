@@ -16,10 +16,14 @@ class AFPP_Settings {
 	public static function schema() {
 		$schema = array(
 			'afpp_api_group'  => array(
+				'afpp_provider'        => array( 'meta', 'provider' ),
 				'afpp_phone_number_id' => array( '', 'text' ),
+				'afpp_waba_id'         => array( '', 'text' ),
 				'afpp_access_token'    => array( '', 'secret' ),
 				'afpp_graph_version'   => array( 'v23.0', 'graph_version' ),
-				'afpp_template_name'   => array( 'new_blog_post', 'slug' ),
+				'afpp_afojet_key'      => array( '', 'secret' ),
+				'afpp_afojet_secret'   => array( '', 'secret' ),
+				'afpp_template_name'   => array( 'new_blog_post', 'template' ),
 				'afpp_template_lang'   => array( 'en_US', 'text' ),
 				'afpp_link_mode'       => array( 'body', 'link_mode' ),
 				'afpp_unsub_var'       => array( 0, 'bool' ),
@@ -59,18 +63,20 @@ class AFPP_Settings {
 			return get_option( $name );
 		}
 		$value = get_option( $name, $def[0] );
-		if ( ( '' === $value || null === $value ) && in_array( $def[1], array( 'graph_version', 'color', 'batch', 'link_mode', 'slug' ), true ) ) {
-			return $def[0];
+		if ( ( '' === $value || null === $value ) && in_array( $def[1], array( 'graph_version', 'color', 'batch', 'link_mode', 'slug', 'template', 'provider' ), true ) ) {
+			$value = $def[0];
 		}
-		return $value;
+		/** Lets add-ons adjust a value, e.g. default form texts when email is offered. Gets the default too. */
+		return apply_filters( 'afpp_setting_' . $name, $value, $def[0] );
 	}
 
 	public static function enabled( $name ) {
 		return (bool) (int) self::get( $name );
 	}
 
+	/** The WhatsApp provider has its credentials and a template is set. */
 	public static function api_configured() {
-		return self::get( 'afpp_phone_number_id' ) && self::get( 'afpp_access_token' ) && self::get( 'afpp_template_name' );
+		return AFPP_Providers::current()->is_configured() && self::get( 'afpp_template_name' );
 	}
 
 	public static function register() {
@@ -110,6 +116,19 @@ class AFPP_Settings {
 			case 'slug':
 				// WhatsApp template names: lowercase letters, numbers and underscores.
 				return preg_replace( '/[^a-z0-9_]/', '', strtolower( trim( (string) $value ) ) );
+			case 'template':
+				// Template name (Meta, Afojet, Wati), campaign name (AiSensy) or Content SID (Twilio).
+				return substr( preg_replace( '/[^A-Za-z0-9_\-. ]/', '', trim( (string) $value ) ), 0, 120 );
+			case 'provider':
+				$v = sanitize_key( (string) $value );
+				return array_key_exists( $v, AFPP_Providers::usable() ) ? $v : 'meta';
+			case 'textarea':
+				return sanitize_textarea_field( (string) $value );
+			case 'url':
+				return esc_url_raw( trim( (string) $value ) );
+			case 'email':
+				$v = sanitize_email( (string) $value );
+				return is_email( $v ) ? $v : '';
 			case 'link_mode':
 				return in_array( $value, array( 'body', 'button' ), true ) ? $value : $default;
 			case 'time':

@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Afojet New Post Alerts
  * Plugin URI:        https://wordpress.org/plugins/afojet-new-post-alerts/
- * Description:       Let readers subscribe to your blog on WhatsApp and send them your new posts with one click, using the official WhatsApp Cloud API.
- * Version:           1.0.0
+ * Description:       Let readers subscribe to your blog on WhatsApp and send them your new posts with one click, through the official WhatsApp Cloud API or the Afojet WhatsApp API.
+ * Version:           1.1.0
  * Author:            Afojet Infotech
  * Author URI:        https://www.afojet.com
  * License:           GPLv2 or later
@@ -18,22 +18,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AFPP_VERSION', '1.0.0' );
-define( 'AFPP_DB_VERSION', '1' );
+define( 'AFPP_VERSION', '1.1.0' );
+define( 'AFPP_DB_VERSION', '2' );
 define( 'AFPP_FILE', __FILE__ );
 define( 'AFPP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AFPP_URL', plugin_dir_url( __FILE__ ) );
 define( 'AFPP_PRO_URL', 'https://www.afojet.com/product/afojet-new-post-alerts-pro' );
+define( 'AFPP_SUPPORT_URL', 'https://www.afojet.com/support' );
 
 require_once AFPP_PATH . 'includes/class-afpp-settings.php';
 require_once AFPP_PATH . 'includes/class-afpp-db.php';
 require_once AFPP_PATH . 'includes/class-afpp-whatsapp.php';
+require_once AFPP_PATH . 'includes/class-afpp-providers.php';
 require_once AFPP_PATH . 'includes/class-afpp-subscribers.php';
 require_once AFPP_PATH . 'includes/class-afpp-broadcast.php';
 require_once AFPP_PATH . 'includes/class-afpp-subscribe-form.php';
 require_once AFPP_PATH . 'includes/class-afpp-webhook.php';
 require_once AFPP_PATH . 'includes/class-afpp-admin.php';
 require_once AFPP_PATH . 'includes/class-afpp-guide.php';
+require_once AFPP_PATH . 'includes/class-afpp-template-maker.php';
+require_once AFPP_PATH . 'includes/class-afpp-promo.php';
 
 /**
  * Main plugin bootstrap.
@@ -59,6 +63,8 @@ final class AFPP_Plugin {
 
 		if ( is_admin() ) {
 			AFPP_Admin::instance();
+			new AFPP_Template_Maker();
+			new AFPP_Promo();
 		}
 
 		do_action( 'afpp_loaded' );

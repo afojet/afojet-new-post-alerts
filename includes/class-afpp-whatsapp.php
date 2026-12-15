@@ -1,6 +1,6 @@
 <?php
 /**
- * WhatsApp Cloud API client (template messages only).
+ * WhatsApp helpers: phone numbers, template parameters, and sending through the chosen provider.
  *
  * WhatsApp lets businesses start a conversation only with a template that Meta has approved,
  * so every post alert is sent as a template with the post title and link as variables.
@@ -59,67 +59,50 @@ class AFPP_WhatsApp {
 	}
 
 	/**
-	 * Send an approved template.
+	 * Send an approved template through the chosen provider.
 	 *
 	 * @param string $to         Digits with country code.
 	 * @param string $template   Template name.
 	 * @param string $lang       Template language code, e.g. en_US.
 	 * @param array  $components Cloud API components (header / body / button).
-	 * @return string|WP_Error   Message id (wamid) or error with Meta's reason.
+	 * @return string|WP_Error   Message id or error with the provider's reason.
 	 */
 	public static function send_template( $to, $template, $lang, array $components ) {
-		$number_id = AFPP_Settings::get( 'afpp_phone_number_id' );
-		$token     = AFPP_Settings::get( 'afpp_access_token' );
-		if ( ! $number_id || ! $token ) {
-			return new WP_Error( 'not_configured', __( 'WhatsApp API is not set up yet.', 'afojet-new-post-alerts' ) );
-		}
+		return AFPP_Providers::current()->send( $to, $template, $lang, $components );
+	}
 
-		$payload = array(
-			'messaging_product' => 'whatsapp',
-			'to'                => $to,
-			'type'              => 'template',
-			'template'          => array(
-				'name'     => $template,
-				'language' => array( 'code' => $lang ),
-			),
+	/**
+	 * Cloud API components → plain values, for providers with their own request format.
+	 *
+	 * @return array{header_image:string,body:string[],buttons:array,code:string}
+	 */
+	public static function flatten( array $components ) {
+		$out = array(
+			'header_image' => '',
+			'body'         => array(),
+			'buttons'      => array(),
+			'code'         => '',
 		);
-		if ( $components ) {
-			$payload['template']['components'] = array_values( $components );
-		}
-		$payload = apply_filters( 'afpp_whatsapp_payload', $payload, $to );
-
-		$response = wp_remote_post(
-			'https://graph.facebook.com/' . rawurlencode( AFPP_Settings::get( 'afpp_graph_version' ) ) . '/' . rawurlencode( $number_id ) . '/messages',
-			array(
-				'timeout' => 20,
-				'headers' => array(
-					'Authorization' => 'Bearer ' . $token,
-					'Content-Type'  => 'application/json',
-				),
-				'body'    => wp_json_encode( $payload ),
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'network', $response->get_error_message() );
-		}
-
-		$status = (int) wp_remote_retrieve_response_code( $response );
-		$body   = json_decode( wp_remote_retrieve_body( $response ), true );
-
-		if ( $status < 200 || $status > 299 ) {
-			$reason = isset( $body['error']['message'] ) ? $body['error']['message'] : 'HTTP ' . $status;
-			if ( ! empty( $body['error']['error_data']['details'] ) ) {
-				$reason .= ' – ' . $body['error']['error_data']['details'];
+		foreach ( $components as $c ) {
+			$type   = isset( $c['type'] ) ? $c['type'] : '';
+			$params = isset( $c['parameters'] ) ? (array) $c['parameters'] : array();
+			if ( 'header' === $type ) {
+				foreach ( $params as $p ) {
+					foreach ( array( 'image', 'video', 'document' ) as $media ) {
+						if ( isset( $p[ $media ]['link'] ) ) {
+							$out['header_image'] = (string) $p[ $media ]['link'];
+						}
+					}
+				}
+			} elseif ( 'body' === $type ) {
+				foreach ( $params as $p ) {
+					$out['body'][] = isset( $p['text'] ) ? (string) $p['text'] : '';
+				}
+			} elseif ( 'button' === $type && isset( $params[0]['text'] ) ) {
+				$out['buttons'][ (string) ( isset( $c['index'] ) ? $c['index'] : count( $out['buttons'] ) ) ] = (string) $params[0]['text'];
 			}
-			$code = isset( $body['error']['code'] ) ? (int) $body['error']['code'] : 0;
-			if ( $code && false === strpos( $reason, (string) $code ) ) {
-				$reason = '(#' . $code . ') ' . $reason;
-			}
-			return new WP_Error( 'api_' . $code, $reason, array( 'code' => $code ) );
 		}
-
-		return isset( $body['messages'][0]['id'] ) ? (string) $body['messages'][0]['id'] : 'ok';
+		return $out;
 	}
 
 	/**
@@ -127,9 +110,6 @@ class AFPP_WhatsApp {
 	 * rather than our setup? Used to stop retrying such numbers.
 	 */
 	public static function is_recipient_error( WP_Error $error ) {
-		$data = $error->get_error_data();
-		$code = is_array( $data ) && isset( $data['code'] ) ? (int) $data['code'] : 0;
-		// 131026 undeliverable, 131050 user stopped marketing messages, 131021 sending to self, 100 invalid param on "to".
-		return in_array( $code, array( 131026, 131050, 131021 ), true );
+		return AFPP_Providers::current()->is_recipient_error( $error );
 	}
 }

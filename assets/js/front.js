@@ -88,6 +88,24 @@
 		} );
 	}
 
+	// WhatsApp / Email / Both: show only the fields for the chosen channel (hidden fields are not sent).
+	function syncChannel( form ) {
+		var picked = form.querySelector( '[data-afpp-channel]:checked' );
+		if ( ! picked ) { return; }
+		var c = picked.value;
+		form.querySelectorAll( '[data-afpp-for]' ).forEach( function ( row ) {
+			var on = c === 'both' || row.dataset.afppFor === c;
+			row.hidden = ! on;
+			row.querySelectorAll( 'input' ).forEach( function ( input ) { input.disabled = ! on; } );
+		} );
+	}
+	document.querySelectorAll( '[data-afpp-form]' ).forEach( syncChannel );
+	document.addEventListener( 'change', function ( e ) {
+		if ( e.target.matches && e.target.matches( '[data-afpp-channel]' ) ) {
+			syncChannel( e.target.closest( '[data-afpp-form]' ) );
+		}
+	} );
+
 	document.addEventListener( 'submit', function ( e ) {
 		var form = e.target.closest( '[data-afpp-form]' );
 		if ( ! form ) { return; }
@@ -111,7 +129,7 @@
 		if ( ! modal ) { return; }
 		if ( e.target.closest( '[data-afpp-open]' ) ) {
 			modal.hidden = false;
-			var first = modal.querySelector( 'input[name="name"], input[name="phone"]' );
+			var first = modal.querySelector( 'input[name="name"]' );
 			if ( first ) { first.focus(); }
 		} else if ( e.target.closest( '[data-afpp-close]' ) ) {
 			modal.hidden = true;

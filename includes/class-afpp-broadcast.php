@@ -90,13 +90,47 @@ class AFPP_Broadcast {
 		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE status IN ('queued','sending') LIMIT 1", $t ) ); // phpcs:ignore WordPress.DB
 	}
 
-	/** Subscribers a broadcast of this kind would reach right now. */
+	/** Subscribers a broadcast of this kind would reach right now (on any channel). */
 	public static function recipient_count( $kind, array $payload ) {
 		global $wpdb;
-		$s     = AFPP_DB::subscribers();
-		$where = self::recipient_where( $kind, $payload );
+		$s        = AFPP_DB::subscribers();
+		$channels = self::channels( $kind, $payload );
+		if ( ! $channels ) {
+			return 0;
+		}
+		$any = array();
+		foreach ( $channels as $channel ) {
+			$any[] = '( ' . self::channel_where( $channel ) . ' )';
+		}
+		$where = self::recipient_where( $kind, $payload ) . ' AND ( ' . implode( ' OR ', $any ) . ' )';
 		// $where is built from fixed SQL by this plugin and its add-on (see recipient_where()).
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i s WHERE {$where}", $s ) ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter
+	}
+
+	/**
+	 * Channels a broadcast goes out on. The free plugin sends on WhatsApp; Pro adds email.
+	 * A channel is left out when it is not set up.
+	 *
+	 * @return string[] whatsapp | email
+	 */
+	public static function channels( $kind, array $payload ) {
+		$channels = array();
+		if ( AFPP_Settings::api_configured() ) {
+			$channels[] = 'whatsapp';
+		}
+		$channels = (array) apply_filters( 'afpp_broadcast_channels', $channels, $kind, $payload );
+		if ( ! empty( $payload['channel'] ) && in_array( $payload['channel'], array( 'whatsapp', 'email' ), true ) ) {
+			$channels = array_intersect( $channels, array( $payload['channel'] ) );
+		}
+		return array_values( array_unique( array_intersect( $channels, array( 'whatsapp', 'email' ) ) ) );
+	}
+
+	/** Fixed SQL: subscribers (alias "s") who get messages on this channel. */
+	public static function channel_where( $channel ) {
+		if ( 'email' === $channel ) {
+			return "s.email IS NOT NULL AND s.email <> '' AND s.channel IN ('email','both')";
+		}
+		return "s.phone IS NOT NULL AND s.phone <> '' AND s.channel IN ('whatsapp','both')";
 	}
 
 	/**
@@ -135,9 +169,6 @@ class AFPP_Broadcast {
 	public static function create( $post_id, $kind = 'manual', array $payload = array() ) {
 		global $wpdb;
 
-		if ( ! AFPP_Settings::api_configured() ) {
-			return new WP_Error( 'not_configured', __( 'Set up the WhatsApp API in New Post Alerts → Settings first.', 'afojet-new-post-alerts' ) );
-		}
 		if ( $post_id ) {
 			$post = get_post( $post_id );
 			if ( ! $post || 'publish' !== $post->post_status ) {
@@ -145,7 +176,11 @@ class AFPP_Broadcast {
 			}
 			$payload = array_merge( self::payload_for_post( $post ), $payload );
 		}
-		$payload = apply_filters( 'afpp_broadcast_payload', $payload, $post_id, $kind );
+		$payload  = apply_filters( 'afpp_broadcast_payload', $payload, $post_id, $kind );
+		$channels = self::channels( $kind, $payload );
+		if ( ! $channels ) {
+			return new WP_Error( 'not_configured', __( 'Set up the WhatsApp API in New Post Alerts → Settings first.', 'afojet-new-post-alerts' ) );
+		}
 
 		$now = current_time( 'mysql', true );
 		$wpdb->insert( // phpcs:ignore WordPress.DB
@@ -166,18 +201,22 @@ class AFPP_Broadcast {
 
 		$s     = AFPP_DB::subscribers();
 		$q     = AFPP_DB::queue();
-		$where = self::recipient_where( $kind, $payload );
-		// $where is fixed SQL from recipient_where(); table names go through %i.
-		// phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (broadcast_id, subscriber_id, status) SELECT %d, s.id, 'pending' FROM %i s WHERE {$where}", $q, $id, $s ) );
-		$total = (int) $wpdb->rows_affected;
+		$total = 0;
+		foreach ( $channels as $channel ) {
+			$where = self::recipient_where( $kind, $payload ) . ' AND ' . self::channel_where( $channel );
+			// $where is fixed SQL from recipient_where() / channel_where(); table names go through %i.
+			// phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (broadcast_id, subscriber_id, channel, status) SELECT %d, s.id, %s, 'pending' FROM %i s WHERE {$where}", $q, $id, $channel, $s ) );
+			$total += (int) $wpdb->rows_affected;
+		}
 
 		if ( ! $total ) {
 			$wpdb->update( AFPP_DB::broadcasts(), array( 'status' => 'done', 'finished_at' => $now ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB
 			return new WP_Error( 'no_recipients', __( 'There are no active subscribers to send to.', 'afojet-new-post-alerts' ) );
 		}
 
-		$wpdb->update( AFPP_DB::broadcasts(), array( 'total' => $total ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB
+		$payload['channels'] = $channels;
+		$wpdb->update( AFPP_DB::broadcasts(), array( 'total' => $total, 'payload' => wp_json_encode( $payload ) ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB
 		if ( $post_id ) {
 			update_post_meta( $post_id, '_afpp_last_broadcast', $id );
 		}
@@ -238,7 +277,7 @@ class AFPP_Broadcast {
 				$wpdb->update( $b_table, array( 'status' => 'sending', 'started_at' => current_time( 'mysql', true ) ), array( 'id' => $bid ) ); // phpcs:ignore WordPress.DB
 			}
 
-			$items = $wpdb->get_results( $wpdb->prepare( "SELECT id, subscriber_id FROM %i WHERE broadcast_id = %d AND status = 'pending' ORDER BY id ASC LIMIT %d", $q_table, $bid, $batch ) ); // phpcs:ignore WordPress.DB
+			$items = $wpdb->get_results( $wpdb->prepare( "SELECT id, subscriber_id, channel FROM %i WHERE broadcast_id = %d AND status = 'pending' ORDER BY id ASC LIMIT %d", $q_table, $bid, $batch ) ); // phpcs:ignore WordPress.DB
 
 			foreach ( $items as $item ) {
 				if ( time() - $started >= $seconds ) {
@@ -270,6 +309,15 @@ class AFPP_Broadcast {
 			return;
 		}
 
+		if ( isset( $item->channel ) && 'email' === $item->channel ) {
+			self::send_email_item( $broadcast, $item, $subscriber );
+			return;
+		}
+		if ( empty( $subscriber->phone ) ) {
+			$wpdb->update( $q, array( 'status' => 'skipped', 'error' => 'no number' ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
+			return;
+		}
+
 		$message = self::message_for( $broadcast, $subscriber );
 		if ( is_wp_error( $message ) || ! $message ) {
 			$wpdb->update( $q, array( 'status' => 'skipped', 'error' => is_wp_error( $message ) ? substr( $message->get_error_message(), 0, 250 ) : 'nothing to send' ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
@@ -286,8 +334,29 @@ class AFPP_Broadcast {
 			return;
 		}
 
-		$wpdb->update( $q, array( 'status' => 'sent', 'wamid' => $result, 'error' => '', 'sent_at' => current_time( 'mysql', true ) ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
+		$wpdb->update( $q, array( 'status' => 'sent', 'wamid' => substr( (string) $result, 0, 128 ), 'error' => '', 'sent_at' => current_time( 'mysql', true ) ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
 		do_action( 'afpp_message_sent', $broadcast, $subscriber, $result );
+	}
+
+	/**
+	 * Email is sent by the Pro add-on through the afpp_send_email filter.
+	 * The filter returns a message id, false to skip this reader, or a WP_Error.
+	 */
+	private static function send_email_item( $broadcast, $item, $subscriber ) {
+		global $wpdb;
+		$q      = AFPP_DB::queue();
+		$result = apply_filters( 'afpp_send_email', new WP_Error( 'no_email', __( 'Email sending needs New Post Alerts Pro.', 'afojet-new-post-alerts' ) ), $broadcast, $subscriber );
+		$now    = current_time( 'mysql', true );
+		if ( false === $result ) {
+			$wpdb->update( $q, array( 'status' => 'skipped', 'error' => 'nothing to send' ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
+			return;
+		}
+		if ( is_wp_error( $result ) ) {
+			$wpdb->update( $q, array( 'status' => 'failed', 'error' => substr( $result->get_error_message(), 0, 250 ), 'sent_at' => $now ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
+			return;
+		}
+		$wpdb->update( $q, array( 'status' => 'sent', 'wamid' => substr( (string) $result, 0, 128 ), 'error' => '', 'sent_at' => $now ), array( 'id' => $item->id ) ); // phpcs:ignore WordPress.DB
+		do_action( 'afpp_email_sent', $broadcast, $subscriber, $result );
 	}
 
 	/**
@@ -437,14 +506,23 @@ class AFPP_Broadcast {
 		$past  = self::for_post( $post->ID );
 		echo '<div class="afpp-metabox" data-post="' . esc_attr( $post->ID ) . '">';
 
-		if ( ! AFPP_Settings::api_configured() ) {
+		if ( ! self::channels( 'manual', array() ) ) {
 			echo '<p>' . esc_html__( 'Connect the WhatsApp API to start sending.', 'afojet-new-post-alerts' ) . ' <a href="' . esc_url( AFPP_Admin::url( 'settings' ) ) . '">' . esc_html__( 'Settings', 'afojet-new-post-alerts' ) . '</a></p>';
 		} elseif ( 'publish' !== $post->post_status ) {
 			echo '<p>' . esc_html__( 'Publish this post, then send it to your WhatsApp subscribers from here.', 'afojet-new-post-alerts' ) . '</p>';
 		} else {
 			/* translators: %s number of subscribers */
-			echo '<p>' . wp_kses_post( sprintf( _n( 'Send this post to <strong>%s</strong> WhatsApp subscriber.', 'Send this post to <strong>%s</strong> WhatsApp subscribers.', $count, 'afojet-new-post-alerts' ), number_format_i18n( $count ) ) ) . '</p>';
-			echo '<button type="button" class="button button-primary afpp-send-post" data-sent="' . ( $past ? '1' : '0' ) . '"' . disabled( 0, $count, false ) . '>' . esc_html__( 'Send on WhatsApp', 'afojet-new-post-alerts' ) . '</button>';
+			if ( array( 'whatsapp' ) === self::channels( 'manual', array() ) ) {
+				/* translators: %s number of subscribers */
+				$text = sprintf( _n( 'Send this post to <strong>%s</strong> WhatsApp subscriber.', 'Send this post to <strong>%s</strong> WhatsApp subscribers.', $count, 'afojet-new-post-alerts' ), number_format_i18n( $count ) );
+				$btn  = __( 'Send on WhatsApp', 'afojet-new-post-alerts' );
+			} else {
+				/* translators: %s number of subscribers */
+				$text = sprintf( _n( 'Send this post to <strong>%s</strong> subscriber.', 'Send this post to <strong>%s</strong> subscribers.', $count, 'afojet-new-post-alerts' ), number_format_i18n( $count ) );
+				$btn  = __( 'Send to subscribers', 'afojet-new-post-alerts' );
+			}
+			echo '<p>' . wp_kses_post( $text ) . '</p>';
+			echo '<button type="button" class="button button-primary afpp-send-post" data-sent="' . ( $past ? '1' : '0' ) . '"' . disabled( 0, $count, false ) . '>' . esc_html( $btn ) . '</button>';
 			echo '<div class="afpp-progress" hidden><div class="afpp-progress__bar"><span></span></div><p class="afpp-progress__text"></p></div>';
 		}
 
@@ -502,7 +580,16 @@ class AFPP_Broadcast {
 			wp_send_json_error( array( 'message' => __( 'You are not allowed to send this post.', 'afojet-new-post-alerts' ) ), 403 );
 		}
 		// "everyone" = ignore subscriber topic/frequency choices (Pro shows this option).
-		$id = self::create( $post_id, 'manual', array( 'everyone' => isset( $_POST['everyone'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['everyone'] ) ) ) );
+		// "channel" = whatsapp | email | '' for all (Pro shows this choice).
+		$channel = isset( $_POST['channel'] ) ? sanitize_key( wp_unslash( $_POST['channel'] ) ) : '';
+		$id      = self::create(
+			$post_id,
+			'manual',
+			array(
+				'everyone' => isset( $_POST['everyone'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['everyone'] ) ),
+				'channel'  => in_array( $channel, array( 'whatsapp', 'email' ), true ) ? $channel : '',
+			)
+		);
 		if ( is_wp_error( $id ) ) {
 			wp_send_json_error( array( 'message' => $id->get_error_message() ) );
 		}

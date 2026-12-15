@@ -18,6 +18,48 @@
 		return String( str ).replace( /%(\d)\$s/g, function ( m, n ) { return args[ n - 1 ]; } ).replace( /%s/g, function () { return args[ i++ ]; } );
 	}
 
+	/* WhatsApp provider picker: show the chosen provider's fields */
+	document.addEventListener( 'change', function ( e ) {
+		if ( ! e.target.matches || ! e.target.matches( '[data-afpp-provider-pick]' ) ) { return; }
+		document.querySelectorAll( '[data-afpp-provider]' ).forEach( function ( box ) {
+			box.hidden = box.getAttribute( 'data-afpp-provider' ) !== e.target.value;
+		} );
+	} );
+
+	/* Small screens: give every table cell its column name (shown as a label in card view) */
+	function labelTables( root ) {
+		( root || document ).querySelectorAll( '.afpp-admin table.afpp-table, .afpp-admin table.afpp-maker' ).forEach( function ( t ) {
+			var heads = [];
+			t.querySelectorAll( 'thead th' ).forEach( function ( th ) { heads.push( th.textContent.trim() ); } );
+			t.querySelectorAll( 'tbody tr' ).forEach( function ( tr ) {
+				Array.prototype.forEach.call( tr.children, function ( td, i ) {
+					if ( heads[ i ] && ! td.hasAttribute( 'data-label' ) ) { td.setAttribute( 'data-label', heads[ i ] ); }
+				} );
+			} );
+		} );
+	}
+	labelTables();
+	/* Swipeable tabs: keep the open tab in view */
+	var activeTab = document.querySelector( '.afpp-nav__item.is-active' );
+	if ( activeTab && activeTab.scrollIntoView && window.matchMedia( '(max-width: 782px)' ).matches ) {
+		activeTab.parentNode.scrollLeft = activeTab.offsetLeft - 12;
+	}
+
+	/* Setup guide: create the message templates through the provider's API */
+	document.addEventListener( 'click', function ( e ) {
+		var btn = e.target.closest( '[data-afpp-make]' );
+		if ( ! btn ) { return; }
+		var box = document.getElementById( 'afpp-maker' );
+		var keys = [];
+		box.querySelectorAll( 'input[name="afpp_make_keys"]:checked' ).forEach( function ( c ) { keys.push( c.value ); } );
+		box.classList.add( 'is-busy' );
+		btn.textContent = i18n.working || 'Working…';
+		post( 'afpp_templates', { op: btn.getAttribute( 'data-afpp-make' ), keys: keys.join( ',' ) } ).then( function ( r ) {
+			box.classList.remove( 'is-busy' );
+			if ( r && r.success ) { box.innerHTML = r.data.html; labelTables( box ); } else { box.insertAdjacentHTML( 'afterbegin', '<p class="afpp-note">' + ( ( r && r.data && r.data.message ) || 'Error' ) + '</p>' ); }
+		} ).catch( function () { box.classList.remove( 'is-busy' ); } );
+	} );
+
 	/* Copy buttons */
 	document.addEventListener( 'click', function ( e ) {
 		var btn = e.target.closest( '[data-afpp-copy]' );
