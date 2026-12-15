@@ -139,11 +139,12 @@ No other data leaves your site. The plugin does not track you or your visitors.
 == Screenshots ==
 
 1. The subscribe form under a blog post.
-2. Send a post to your WhatsApp subscribers from the editor.
-3. Subscriber list with filters, search and CSV export.
-4. Broadcast history with sent and failed counts and WhatsApp's error reasons.
-5. WhatsApp API settings, template variables and webhook details.
-6. The built-in setup guide, with template text ready to copy.
+2. Pick your WhatsApp provider: Meta WhatsApp Cloud API or the Afojet WhatsApp API.
+3. Let New Post Alerts create the message template for you and track its approval.
+4. Subscriber list with filters, search and CSV export.
+5. Broadcast history with sent and failed counts.
+6. Overview with your numbers and a getting-started checklist.
+7. Every screen works on your phone.
 
 == Changelog ==
 
