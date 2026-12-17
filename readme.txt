@@ -4,7 +4,7 @@ Tags: whatsapp, subscribe, notifications, newsletter, blog
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,11 @@ No other data leaves your site. The plugin does not track you or your visitors.
 
 == Changelog ==
 
+= 1.1.1 =
+* New: country picker on the subscribe form. Your default country is picked first; readers can choose any country.
+* New: local numbers with a leading 0 (for example UK 07700…) and 11-digit numbers now get the right country code.
+* New: GDPR – the exact consent text, date and IP are saved with each subscriber and included in the CSV export; subscribers appear in Tools → Export / Erase Personal Data; a privacy policy text is suggested.
+
 = 1.1.0 =
 * New: Afojet WhatsApp API as a second provider, with a signed webhook for delivery receipts and STOP/START.
 * New: provider picker in the WhatsApp API settings.
@@ -164,6 +169,9 @@ No other data leaves your site. The plugin does not track you or your visitors.
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Readers can pick their country on the subscribe form, and consent is recorded for GDPR. Your settings and subscribers are kept.
 
 = 1.1.0 =
 Adds the Afojet WhatsApp API as a provider and prepares subscribers for email. Your existing settings and subscribers are kept.

@@ -190,12 +190,12 @@ class AFPP_Admin {
 	private function export_csv() {
 		global $wpdb;
 		$t    = AFPP_DB::subscribers();
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT phone, email, channel, name, status, frequency, created_at, consent_at FROM %i ORDER BY id ASC', $t ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT phone, email, channel, name, status, frequency, created_at, consent_at, ip, consent_text FROM %i ORDER BY id ASC', $t ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=new-post-alerts-subscribers-' . gmdate( 'Y-m-d' ) . '.csv' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- streaming a download.
-		fputcsv( $out, array( 'phone', 'email', 'channel', 'name', 'status', 'frequency', 'created_at_utc', 'consent_at_utc' ) );
+		fputcsv( $out, array( 'phone', 'email', 'channel', 'name', 'status', 'frequency', 'created_at_utc', 'consent_at_utc', 'consent_ip', 'consent_text' ) );
 		foreach ( $rows as $row ) {
 			// Stop spreadsheet apps from running values that start with = + - @ as formulas.
 			$row = array_map(
@@ -717,7 +717,7 @@ class AFPP_Admin {
 				self::field( 'afpp_button_text', __( 'Button', 'afojet-new-post-alerts' ) );
 				self::field( 'afpp_consent_text', __( 'Consent checkbox', 'afojet-new-post-alerts' ), 'textarea', __( 'WhatsApp requires clear opt-in. Keep "reply STOP" in this text.', 'afojet-new-post-alerts' ) );
 				self::field( 'afpp_success_text', __( 'Success message', 'afojet-new-post-alerts' ), 'textarea' );
-				self::field( 'afpp_default_code', __( 'Default country code', 'afojet-new-post-alerts' ), 'text', __( 'Digits only, e.g. 91 for India, 1 for USA. Added when a reader types a local number.', 'afojet-new-post-alerts' ) );
+				self::field( 'afpp_default_code', __( 'Default country code', 'afojet-new-post-alerts' ), 'text', __( 'Digits only, e.g. 91 for India, 1 for USA. This country is picked first in the form; readers can choose any other country.', 'afojet-new-post-alerts' ) );
 				self::field( 'afpp_color', __( 'Colour', 'afojet-new-post-alerts' ), 'color' );
 				self::card_close();
 

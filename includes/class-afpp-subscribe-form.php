@@ -276,7 +276,7 @@ class AFPP_Subscribe_Form {
 				<?php if ( $has_wa ) : ?>
 				<div class="afpp-form__row afpp-phone" data-afpp-for="whatsapp">
 					<label class="afpp-sr" for="<?php echo esc_attr( $id ); ?>-phone"><?php esc_html_e( 'WhatsApp number', 'afojet-new-post-alerts' ); ?></label>
-					<?php if ( $code ) : ?><span class="afpp-phone__code">+<?php echo esc_html( $code ); ?></span><?php endif; ?>
+					<?php echo self::country_picker( $id, $code ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 					<input class="afpp-input" id="<?php echo esc_attr( $id ); ?>-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" required placeholder="<?php esc_attr_e( 'WhatsApp number', 'afojet-new-post-alerts' ); ?>">
 				</div>
 				<?php endif; ?>
@@ -329,7 +329,34 @@ class AFPP_Subscribe_Form {
 	}
 
 	private static function normalize_posted( $raw ) {
-		return AFPP_WhatsApp::normalize_phone( $raw, AFPP_Settings::get( 'afpp_default_code' ) );
+		return AFPP_WhatsApp::normalize_phone( $raw, self::posted_code() );
+	}
+
+	/** Calling code of the country the reader picked, or the site's default code. */
+	private static function posted_code() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the callers check the nonce first.
+		$iso = isset( $_POST['cc'] ) ? strtoupper( sanitize_key( wp_unslash( $_POST['cc'] ) ) ) : '';
+		$all = AFPP_Countries::all();
+		return isset( $all[ $iso ] ) ? $all[ $iso ][1] : (string) AFPP_Settings::get( 'afpp_default_code' );
+	}
+
+	/** Country picker in front of the WhatsApp number: shows flag and code, lists every country. */
+	private static function country_picker( $id, $code ) {
+		$picked = AFPP_Countries::iso_for_code( $code );
+		$all    = AFPP_Countries::all();
+		if ( ! $picked || ! isset( $all[ $picked ] ) ) {
+			return $code ? '<span class="afpp-phone__code">+' . esc_html( $code ) . '</span>' : '';
+		}
+		$html = '<span class="afpp-cc"><span class="afpp-cc__shown" aria-hidden="true" data-afpp-cc-shown>'
+			. esc_html( trim( AFPP_Countries::flag( $picked ) . ' +' . $all[ $picked ][1] ) ) . '</span>'
+			. '<label class="afpp-sr" for="' . esc_attr( $id ) . '-cc">' . esc_html__( 'Country code', 'afojet-new-post-alerts' ) . '</label>'
+			. '<select class="afpp-cc__select" id="' . esc_attr( $id ) . '-cc" name="cc" data-afpp-cc>';
+		foreach ( $all as $iso => $c ) {
+			$flag  = AFPP_Countries::flag( $iso );
+			$html .= '<option value="' . esc_attr( $iso ) . '" data-short="' . esc_attr( trim( $flag . ' +' . $c[1] ) ) . '"' . selected( $picked, $iso, false ) . '>'
+				. esc_html( trim( $flag . ' ' . $c[0] . ' (+' . $c[1] . ')' ) ) . '</option>';
+		}
+		return $html . '</select></span>';
 	}
 
 	/**
@@ -409,10 +436,11 @@ class AFPP_Subscribe_Form {
 		$id = AFPP_Subscribers::upsert_contact(
 			$contact,
 			array(
-				'name'   => $name,
-				'status' => ( $existing && 'active' === $existing->status ) ? 'active' : ( $verify ? 'pending' : 'active' ),
-				'source' => $source ? (string) $source : '',
-				'ip'     => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+				'name'         => $name,
+				'status'       => ( $existing && 'active' === $existing->status ) ? 'active' : ( $verify ? 'pending' : 'active' ),
+				'source'       => $source ? (string) $source : '',
+				'consent_text' => (string) AFPP_Settings::get( 'afpp_consent_text' ),
+				'ip'           => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 			)
 		);
 

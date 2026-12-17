@@ -41,6 +41,11 @@
 	background: #f4f7f6; color: var(--afpp-muted); font-weight: 600;
 }
 .afpp-phone__code + .afpp-input { border-radius: 0 10px 10px 0; }
+.afpp-cc { position: relative; flex: none; display: flex; align-items: center; padding: 0 26px 0 12px; border: 1px solid var(--afpp-line); border-right: 0; border-radius: 10px 0 0 10px; background: #f4f7f6; color: var(--afpp-ink); font-weight: 600; white-space: nowrap; }
+.afpp-cc::after { content: ''; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .55; pointer-events: none; }
+.afpp-cc__select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; }
+.afpp-cc:focus-within { border-color: var(--afpp-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--afpp-color) 22%, transparent); z-index: 1; }
+.afpp-cc + .afpp-input { border-radius: 0 10px 10px 0; min-width: 0; }
 .afpp-input--code { font-size: 22px; letter-spacing: .4em; text-align: center; }
 .afpp-consent { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 14px; color: var(--afpp-muted); font-size: 13px; cursor: pointer; }
 .afpp-consent input { margin: 3px 0 0; accent-color: var(--afpp-color); }

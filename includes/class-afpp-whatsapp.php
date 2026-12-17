@@ -21,9 +21,14 @@ class AFPP_WhatsApp {
 			$digits = substr( $digits, 2 );
 			$plus   = true;
 		}
-		// A local number (no + / 00) gets the default country code, minus a trunk 0 (e.g. 098… → 98…).
-		if ( ! $plus && '' !== $default_code && strlen( $digits ) <= 10 ) {
-			$digits = $default_code . ltrim( $digits, '0' );
+		// A number without + / 00 gets the country code, minus a trunk 0 (098… → 98…, UK 07700… → 7700…).
+		// If it already starts with the code and is longer than a local number, the reader typed it in full.
+		if ( ! $plus && '' !== (string) $default_code ) {
+			$local = ltrim( $digits, '0' );
+			$typed = strlen( $local ) > 10 && 0 === strpos( $local, (string) $default_code );
+			if ( ! $typed ) {
+				$digits = $default_code . $local;
+			}
 		}
 		return $digits;
 	}

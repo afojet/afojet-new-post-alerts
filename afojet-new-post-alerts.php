@@ -3,7 +3,7 @@
  * Plugin Name:       Afojet New Post Alerts
  * Plugin URI:        https://wordpress.org/plugins/afojet-new-post-alerts/
  * Description:       Let readers subscribe to your blog on WhatsApp and send them your new posts with one click, through the official WhatsApp Cloud API or the Afojet WhatsApp API.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Author:            Afojet Infotech
  * Author URI:        https://www.afojet.com
  * License:           GPLv2 or later
@@ -18,8 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AFPP_VERSION', '1.1.0' );
-define( 'AFPP_DB_VERSION', '2' );
+define( 'AFPP_VERSION', '1.1.1' );
+define( 'AFPP_DB_VERSION', '3' );
 define( 'AFPP_FILE', __FILE__ );
 define( 'AFPP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AFPP_URL', plugin_dir_url( __FILE__ ) );
@@ -29,6 +29,8 @@ define( 'AFPP_SUPPORT_URL', 'https://www.afojet.com/support' );
 require_once AFPP_PATH . 'includes/class-afpp-settings.php';
 require_once AFPP_PATH . 'includes/class-afpp-db.php';
 require_once AFPP_PATH . 'includes/class-afpp-whatsapp.php';
+require_once AFPP_PATH . 'includes/class-afpp-countries.php';
+require_once AFPP_PATH . 'includes/class-afpp-privacy.php';
 require_once AFPP_PATH . 'includes/class-afpp-providers.php';
 require_once AFPP_PATH . 'includes/class-afpp-subscribers.php';
 require_once AFPP_PATH . 'includes/class-afpp-broadcast.php';
@@ -60,6 +62,7 @@ final class AFPP_Plugin {
 		AFPP_Broadcast::instance();
 		AFPP_Subscribe_Form::instance();
 		AFPP_Webhook::instance();
+		new AFPP_Privacy();
 
 		if ( is_admin() ) {
 			AFPP_Admin::instance();

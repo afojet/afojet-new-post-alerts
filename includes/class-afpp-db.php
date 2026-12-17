@@ -76,6 +76,7 @@ class AFPP_DB {
 				source varchar(255) NOT NULL DEFAULT '',
 				ip varchar(45) NOT NULL DEFAULT '',
 				consent_at datetime NULL,
+				consent_text varchar(500) NOT NULL DEFAULT '',
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
 				PRIMARY KEY  (id),

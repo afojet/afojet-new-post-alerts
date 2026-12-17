@@ -96,13 +96,19 @@
 		form.querySelectorAll( '[data-afpp-for]' ).forEach( function ( row ) {
 			var on = c === 'both' || row.dataset.afppFor === c;
 			row.hidden = ! on;
-			row.querySelectorAll( 'input' ).forEach( function ( input ) { input.disabled = ! on; } );
+			row.querySelectorAll( 'input, select' ).forEach( function ( input ) { input.disabled = ! on; } );
 		} );
 	}
 	document.querySelectorAll( '[data-afpp-form]' ).forEach( syncChannel );
 	document.addEventListener( 'change', function ( e ) {
 		if ( e.target.matches && e.target.matches( '[data-afpp-channel]' ) ) {
 			syncChannel( e.target.closest( '[data-afpp-form]' ) );
+		}
+		// Country picker: show the picked flag and code in front of the number.
+		if ( e.target.matches && e.target.matches( '[data-afpp-cc]' ) ) {
+			var opt = e.target.options[ e.target.selectedIndex ];
+			var shown = e.target.parentNode.querySelector( '[data-afpp-cc-shown]' );
+			if ( opt && shown ) { shown.textContent = opt.getAttribute( 'data-short' ); }
 		}
 	} );
 
@@ -121,7 +127,7 @@
 		if ( verify ) {
 			var form = verify.closest( '[data-afpp-form]' );
 			var data = collect( form );
-			handle( form, verify, 'afpp_verify', { phone: data.phone, code: data.code || '' } );
+			handle( form, verify, 'afpp_verify', { phone: data.phone, cc: data.cc || '', code: data.code || '' } );
 			return;
 		}
 

@@ -95,8 +95,9 @@ class AFPP_Subscribers {
 			array(
 				'name'   => '',
 				'status' => 'active',
-				'source' => '',
-				'ip'     => '',
+				'source'       => '',
+				'ip'           => '',
+				'consent_text' => '',
 			)
 		);
 
@@ -107,6 +108,11 @@ class AFPP_Subscribers {
 				'updated_at' => $now,
 				'consent_at' => $now,
 			);
+			// A new sign-up is a new consent: keep the latest proof.
+			if ( '' !== $data['consent_text'] ) {
+				$update['consent_text'] = substr( $data['consent_text'], 0, 500 );
+				$update['ip']           = $data['ip'];
+			}
 			if ( '' !== $data['name'] ) {
 				$update['name'] = $data['name'];
 			}
@@ -124,17 +130,18 @@ class AFPP_Subscribers {
 		$wpdb->insert( // phpcs:ignore WordPress.DB
 			$t,
 			array(
-				'phone'      => '' !== $phone ? $phone : null,
-				'email'      => '' !== $email ? $email : null,
-				'channel'    => $chan,
-				'name'       => $data['name'],
-				'status'     => $data['status'],
-				'token'      => md5( wp_generate_password( 32, true, true ) . $phone . $email ),
-				'source'     => substr( $data['source'], 0, 255 ),
-				'ip'         => $data['ip'],
-				'consent_at' => $now,
-				'created_at' => $now,
-				'updated_at' => $now,
+				'phone'        => '' !== $phone ? $phone : null,
+				'email'        => '' !== $email ? $email : null,
+				'channel'      => $chan,
+				'name'         => $data['name'],
+				'status'       => $data['status'],
+				'token'        => md5( wp_generate_password( 32, true, true ) . $phone . $email ),
+				'source'       => substr( $data['source'], 0, 255 ),
+				'ip'           => $data['ip'],
+				'consent_at'   => $now,
+				'consent_text' => substr( $data['consent_text'], 0, 500 ),
+				'created_at'   => $now,
+				'updated_at'   => $now,
 			)
 		);
 		return (int) $wpdb->insert_id;
